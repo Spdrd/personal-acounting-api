@@ -19,7 +19,7 @@ En Linux, añade `--add-host host.docker.internal:host-gateway` si la base está
 
 | Clave | Uso |
 |---|---|
-| `ConnectionStrings:Default` | Conexión a PostgreSQL |
+| `ConnectionStrings:Default` | Conexión a PostgreSQL: `Host=...;Database=...` o `postgresql://usuario:clave@host:5432/base` |
 | `ApiKeys:Frontend`, `ApiKeys:N8n` | Una clave por cliente, de 32 caracteres o más. Quitar una la revoca |
 | `Jwt:Key` | Firma los tokens, 32 bytes o más. Cambiarla invalida los tokens de acceso |
 | `Cors:AllowedOrigins` | Dominios web permitidos |

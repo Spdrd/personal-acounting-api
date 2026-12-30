@@ -19,9 +19,7 @@ if (builder.Environment.IsDevelopment())
     configuration.AddEnvironmentVariables();
 }
 
-var connectionString = configuration.GetConnectionString("Default");
-if (string.IsNullOrEmpty(connectionString))
-    throw new InvalidOperationException("Configura ConnectionStrings:Default.");
+var connectionString = PostgresConnection.Parse(configuration.GetConnectionString("Default"));
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
 var jwt = configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
