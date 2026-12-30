@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+**/bin/
+**/obj/
+.vs/
+.vscode/
+.idea/
+*.md
+Dockerfile

@@ -1,0 +1,39 @@
+# Compilación
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+artifacts/
+publish/
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+*.pfx
+*.pem
+*.key
+
+# Pruebas y cobertura
+[Tt]est[Rr]esults/
+coverage/
+*.trx
+*.coverage
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Editores y sistema operativo
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
