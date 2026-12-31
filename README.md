@@ -40,8 +40,8 @@ Fuera de desarrollo, usa variables de entorno: `ApiKeys__Frontend`, `Jwt__Key`, 
 
 ## Base de datos
 
-Ejecuta en orden los scripts de la carpeta `database` del repositorio principal: `01_ddl.sql`,
-`02_seed.sql` y `03_refresh_tokens.sql`. La API no crea ni modifica tablas.
+Ejecuta en orden los scripts de la carpeta `database` del repositorio principal: `ddl.sql` y
+`seed.sql`. Para empezar de cero, ejecuta antes `drop_all.sql`, que borra todos los datos. La API no crea ni modifica tablas.
 
 ## Ejecutar
 
@@ -58,8 +58,8 @@ Todas las peticiones llevan `X-Api-Key`. Salvo registro, login, refresh y logout
 
 - La API key identifica a la aplicación, no protege datos: se puede extraer de un frontend.
 - El token de acceso dura 15 minutos. `POST /api/v1/auth/refresh` lo renueva y entrega un refresh
-  token nuevo; el anterior deja de servir. Reutilizar uno viejo cierra la sesión, así que el cliente
-  debe hacer un solo refresh a la vez.
+  token nuevo; el anterior deja de servir. Reutilizar uno viejo cierra la sesión, salvo que
+  su reemplazo siga sin usar (la respuesta se perdió). El cliente debe hacer un solo refresh a la vez.
 - Guarda el refresh token en el almacén seguro del sistema (Keychain, Keystore...).
 
 ## Rutas (`/api/v1`)

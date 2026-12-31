@@ -18,24 +18,35 @@ public class TokenService(AppDbContext db, JwtSettings settings, ILogger<TokenSe
 
     /// <summary>
     /// Cambia un refresh token por otro. Cada token sirve una sola vez: si llega uno ya usado,
-    /// pudo ser robado y se revoca la sesión completa. Devuelve null si no es válido.
+    /// pudo ser robado y se revoca la sesión completa. La excepción es que su reemplazo siga sin usar:
+    /// la respuesta se perdió (por ejemplo, se cerró la app) y se entrega otro. Devuelve null si no es válido.
     /// </summary>
     public async Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken ct)
     {
         var hash = Hash(refreshToken);
-        var stored = await db.RefreshTokens.AsNoTracking().SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
-        if (stored is null || stored.ExpiresAt <= DateTime.UtcNow)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // El bloqueo pone en fila las peticiones simultáneas con el mismo token.
+        var stored = await db.RefreshTokens
+            .FromSql($"SELECT * FROM refresh_tokens WHERE token_hash = {hash} FOR UPDATE")
+            .AsNoTracking().SingleOrDefaultAsync(ct);
+        if (stored is null)
             return null;
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        // Actualización atómica: si llegan dos peticiones con el mismo token, solo una lo consume.
-        var consumed = await db.RefreshTokens
-            .Where(t => t.Id == stored.Id && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow), ct);
-
+        var now = DateTime.UtcNow;
         TokenResponse? response = null;
-        if (consumed == 1)
+        if (stored.RevokedAt is null)
+        {
+            if (stored.ExpiresAt <= now)
+                return null;
+            await db.RefreshTokens.Where(t => t.Id == stored.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
             response = await IssueAsync(stored.UserId, stored.FamilyId, ct);
+        }
+        else if (stored.ExpiresAt > now && await ReplaceUnusedAsync(stored, now, ct))
+        {
+            logger.LogInformation("Se reemplaza un refresh token no recibido en la sesión {FamilyId}", stored.FamilyId);
+            response = await IssueAsync(stored.UserId, stored.FamilyId, ct);
+        }
         else
         {
             logger.LogWarning("Refresh token reutilizado; se revoca la sesión {FamilyId}", stored.FamilyId);
@@ -44,6 +55,19 @@ public class TokenService(AppDbContext db, JwtSettings settings, ILogger<TokenSe
 
         await transaction.CommitAsync(ct);
         return response;
+    }
+
+    /// <summary>
+    /// Anula el reemplazo de un token usado, si nadie lo usó. Al anularlo también se caduca, para
+    /// distinguirlo de uno usado: si después aparece, dos equipos comparten la sesión y se revoca.
+    /// </summary>
+    private async Task<bool> ReplaceUnusedAsync(RefreshToken used, DateTime now, CancellationToken ct)
+    {
+        var laterUsed = await db.RefreshTokens.AnyAsync(t => t.FamilyId == used.FamilyId
+            && t.CreatedAt > used.CreatedAt && t.RevokedAt != null && t.ExpiresAt > t.RevokedAt, ct);
+        return !laterUsed && await db.RefreshTokens
+            .Where(t => t.FamilyId == used.FamilyId && t.RevokedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now).SetProperty(t => t.ExpiresAt, now), ct) == 1;
     }
 
     public async Task EndSessionAsync(string refreshToken, CancellationToken ct)

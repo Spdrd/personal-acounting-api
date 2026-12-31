@@ -50,9 +50,14 @@ public static class AuthEndpoints
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = hasher.HashPassword(user, request.Password);
+
+        // Si la sesión no se puede crear, tampoco queda guardado el usuario.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.AppUsers.Add(user);
         await db.SaveChangesAsync(ct);
-        return Results.Json(await tokens.StartSessionAsync(user.Id, ct), statusCode: StatusCodes.Status201Created);
+        var session = await tokens.StartSessionAsync(user.Id, ct);
+        await transaction.CommitAsync(ct);
+        return Results.Json(session, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> Login(
